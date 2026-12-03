@@ -3282,7 +3282,7 @@ elif pagina == "💳 Gestión de cobros":
         else:
             st.subheader("🏠 Pago de alquiler")
             _tarjeta_estado_cobro("Alquiler del periodo", alq_esp, alq_pag, alq_deu, periodo_alq_cobros)
-            if es_admin:
+            if es_admin or usuario_actual.get("rol") == "Cobrador":
                 with st.expander("✏️ Ajustar monto esperado del alquiler"):
                     nuevo_esperado_cobros = st.number_input(
                         "Monto esperado (Bs)", min_value=0.0, step=50.0, value=alq_esp,
