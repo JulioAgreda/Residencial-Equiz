@@ -25,6 +25,7 @@ import inventario_reportes
 import moras
 import servicios_basicos
 import recibo
+import garantia_docs
 import anticretico_docs
 # Las fechas operativas deben usar recibo.hoy_bolivia() (UTC-4), no date.today() del servidor.
 import rendicion
@@ -923,12 +924,12 @@ def mostrar_botones_recibo_garantia(garantia, apartamento, key_sufijo):
     try:
         # El recibo debe identificar al usuario que registró originalmente la garantía,
         # no a quien está consultando o descargando el documento actualmente.
-        datos = recibo.construir_datos_recibo_garantia(garantia, apartamento)
+        datos = garantia_docs.construir_datos_recibo_garantia(garantia, apartamento)
         c_pdf, c_png = st.columns(2)
         with c_pdf:
             st.download_button(
                 "📄 Descargar recibo de garantía (PDF)",
-                data=recibo.generar_recibo_pdf(datos),
+                data=garantia_docs.generar_recibo_garantia_pdf(datos),
                 file_name=f'{datos["numero_recibo"]}.pdf',
                 mime="application/pdf", use_container_width=True,
                 key=f"recibo_garantia_pdf_{key_sufijo}",
@@ -936,7 +937,7 @@ def mostrar_botones_recibo_garantia(garantia, apartamento, key_sufijo):
         with c_png:
             st.download_button(
                 "🖼️ Descargar recibo de garantía (PNG)",
-                data=recibo.generar_recibo_png(datos),
+                data=garantia_docs.generar_recibo_garantia_png(datos),
                 file_name=f'{datos["numero_recibo"]}.png',
                 mime="image/png", use_container_width=True,
                 key=f"recibo_garantia_png_{key_sufijo}",
