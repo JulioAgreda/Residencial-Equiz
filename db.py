@@ -1050,6 +1050,26 @@ def crear_garantia_alquiler(payload: dict):
     return sb.rpc("registrar_garantia_y_movimiento", {"p_payload": payload}).execute()
 
 
+def registrar_pago_garantia(payload: dict):
+    """Registra un abono parcial y su entrada de tesorería en una transacción."""
+    sb = get_client()
+    return sb.rpc("registrar_pago_garantia_y_movimiento", {"p_payload": payload}).execute()
+
+
+def listar_pagos_garantia(garantia_id):
+    sb = get_client()
+    res = sb.rpc("listar_pagos_garantia", {"p_garantia_id": garantia_id}).execute()
+    return res.data or []
+
+
+def actualizar_monto_acordado_garantia(garantia_id, monto_acordado):
+    sb = get_client()
+    return sb.rpc("actualizar_monto_acordado_garantia", {
+        "p_garantia_id": garantia_id,
+        "p_monto_acordado": float(monto_acordado),
+    }).execute()
+
+
 def listar_danos_garantia(garantia_id):
     sb = get_client()
     res = (sb.table("danos_garantia_alquiler").select("*")

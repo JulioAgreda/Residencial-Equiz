@@ -946,6 +946,26 @@ def mostrar_botones_recibo_garantia(garantia, apartamento, key_sufijo):
         st.caption(f"⚠️ No se pudo preparar el recibo de garantía: {exc}")
 
 
+
+def mostrar_botones_recibo_pago_garantia(garantia, pago, apartamento, total_recibido, key_sufijo):
+    """Descargas PDF y PNG del comprobante individual de un abono."""
+    try:
+        datos = garantia_docs.construir_datos_recibo_pago_garantia(
+            garantia, pago, apartamento, total_recibido)
+        c1, c2 = st.columns(2)
+        with c1:
+            st.download_button("📄 Recibo del abono (PDF)",
+                data=garantia_docs.generar_recibo_garantia_pdf(datos),
+                file_name=f"recibo_abono_garantia_{garantia.get('id')}_{pago.get('id')}.pdf",
+                mime="application/pdf", key=f"recibo_abono_pdf_{key_sufijo}")
+        with c2:
+            st.download_button("🖼️ Recibo del abono (PNG)",
+                data=garantia_docs.generar_recibo_garantia_png(datos),
+                file_name=f"recibo_abono_garantia_{garantia.get('id')}_{pago.get('id')}.png",
+                mime="image/png", key=f"recibo_abono_png_{key_sufijo}")
+    except Exception as exc:
+        st.caption(f"⚠️ No se pudo preparar el recibo del abono: {exc}")
+
 def mostrar_botones_recibo(pago, periodo, apartamento, total_pagado_periodo, key_sufijo, servicio=None):
     """Muestra dos botones de descarga (PDF y PNG) para el recibo de un abono de alquiler
     (servicio=None) o de un servicio ('electricidad' / 'agua'). Se usa tanto en la vista normal
@@ -2796,8 +2816,11 @@ elif pagina == "🏠 Apartamentos":
                 with st.form("form_registrar_garantia_alquiler", clear_on_submit=True):
                     g1, g2 = st.columns(2)
                     with g1:
-                        monto_g = st.number_input("Monto de garantía recibido (Bs)", min_value=0.01,
-                            value=max(monto_sugerido, 0.01), step=50.0)
+                        monto_acordado_g = st.number_input("Monto total de garantía acordado (Bs)", min_value=0.01,
+                            value=max(monto_sugerido, 0.01), step=50.0,
+                            help="Importe total establecido en el contrato; puede ser diferente al alquiler mensual.")
+                        monto_g = st.number_input("Primer pago recibido (Bs)", min_value=0.01,
+                            value=min(max(monto_sugerido, 0.01), max(monto_acordado_g, 0.01)), step=50.0)
                         fecha_g = st.date_input("Fecha de recepción", value=recibo.hoy_bolivia(), format="DD/MM/YYYY")
                     with g2:
                         medio_g = st.selectbox("Medio de recepción", ["Efectivo", "Transferencia bancaria", "QR", "Depósito", "Otro"])
@@ -2815,6 +2838,7 @@ elif pagina == "🏠 Apartamentos":
                                     "inquilino_nombre": apt_g.get("inquilino_nombre"),
                                     "fecha_recepcion": str(fecha_g),
                                     "monto_recibido": round(float(monto_g), 2),
+                                    "monto_acordado": round(float(monto_acordado_g), 2),
                                     "moneda": "BOB",
                                     "monto_alquiler_referencia": round(monto_sugerido, 2),
                                     "medio_recepcion": medio_g,
@@ -2864,7 +2888,69 @@ elif pagina == "🏠 Apartamentos":
                         apt_g_recibo = apartamentos_por_id_g.get(str(g.get("apartamento_id")), {
                             "codigo": str(g.get("apartamento_id") or "—"), "piso": ""
                         })
-                        mostrar_botones_recibo_garantia(g, apt_g_recibo, key_sufijo=f'g_{g["id"]}')
+                        monto_acordado_actual = g.get("monto_acordado")
+                        if monto_acordado_actual is None:
+                            st.warning("Esta garantía es histórica y no tiene registrado el monto total acordado. No se asumirá que equivale al alquiler mensual.")
+                            with st.form(f"form_monto_acordado_garantia_{g['id']}"):
+                                acordado_historico = st.number_input(
+                                    "Establecer monto total acordado (Bs)", min_value=0.01,
+                                    value=max(float(g.get("monto_recibido") or 0), 0.01), step=50.0,
+                                    key=f"monto_acordado_hist_{g['id']}")
+                                guardar_acordado = st.form_submit_button("Guardar monto acordado")
+                                if guardar_acordado:
+                                    try:
+                                        db.actualizar_monto_acordado_garantia(g["id"], acordado_historico)
+                                        limpiar_cache(); st.success("Monto acordado actualizado."); st.rerun()
+                                    except Exception as exc:
+                                        st.error(f"No se pudo actualizar el monto acordado: {exc}")
+                        else:
+                            mostrar_botones_recibo_garantia(g, apt_g_recibo, key_sufijo=f'g_{g["id"]}')
+                            total_recibido_g = float(g.get("monto_recibido") or 0)
+                            saldo_cobro_g = max(0.0, float(monto_acordado_actual) - total_recibido_g)
+                            st.caption(f"Garantía acordada: Bs {float(monto_acordado_actual):,.2f} · Recibido: Bs {total_recibido_g:,.2f} · Pendiente de recibir: Bs {saldo_cobro_g:,.2f}")
+                            if g.get("estado") == "Vigente" and saldo_cobro_g > 0.005:
+                                with st.form(f"form_abono_garantia_{g['id']}", clear_on_submit=True):
+                                    st.markdown("**Registrar abono a esta misma garantía**")
+                                    ca, cb = st.columns(2)
+                                    with ca:
+                                        monto_abono_g = st.number_input("Monto del abono (Bs)", min_value=0.01,
+                                            max_value=float(saldo_cobro_g), value=min(50.0, float(saldo_cobro_g)), step=10.0,
+                                            key=f"abono_monto_{g['id']}")
+                                        fecha_abono_g = st.date_input("Fecha del abono", value=recibo.hoy_bolivia(),
+                                            format="DD/MM/YYYY", key=f"abono_fecha_{g['id']}")
+                                    with cb:
+                                        medio_abono_g = st.selectbox("Medio de pago", ["Efectivo", "Transferencia bancaria", "QR", "Depósito", "Otro"], key=f"abono_medio_{g['id']}")
+                                        comp_abono_g = st.text_input("N.º de recibo o comprobante", key=f"abono_comp_{g['id']}")
+                                    obs_abono_g = st.text_area("Observaciones del abono", key=f"abono_obs_{g['id']}")
+                                    guardar_abono_g = st.form_submit_button("Registrar abono")
+                                    if guardar_abono_g:
+                                        try:
+                                            res_abono = db.registrar_pago_garantia({
+                                                "garantia_id": g["id"], "fecha_pago": str(fecha_abono_g),
+                                                "monto": round(float(monto_abono_g), 2), "moneda": "BOB",
+                                                "medio": medio_abono_g, "comprobante": comp_abono_g.strip() or None,
+                                                "observacion": obs_abono_g.strip() or None,
+                                                "registrado_por": usuario_actual.get("nombre") or usuario_actual.get("username"),
+                                            })
+                                            limpiar_cache(); st.success("Abono registrado en la misma garantía y en tesorería."); st.rerun()
+                                        except Exception as exc:
+                                            st.error(f"No se pudo registrar el abono: {exc}")
+                        try:
+                            pagos_g = db.listar_pagos_garantia(g["id"])
+                            if pagos_g:
+                                st.markdown("**Historial de pagos de esta garantía**")
+                                st.dataframe(pd.DataFrame([{
+                                    "Fecha": pg.get("fecha_pago"), "Monto": float(pg.get("monto") or 0),
+                                    "Medio": pg.get("medio") or "—", "Comprobante": pg.get("comprobante") or "—",
+                                    "Registrado por": pg.get("registrado_por") or "—",
+                                } for pg in pagos_g]), use_container_width=True, hide_index=True)
+                                for pago_g in pagos_g:
+                                    with st.expander(f"Recibo individual — {pago_g.get('fecha_pago')} — Bs {float(pago_g.get('monto') or 0):,.2f}"):
+                                        mostrar_botones_recibo_pago_garantia(
+                                            g, pago_g, apt_g_recibo, float(g.get("monto_recibido") or 0),
+                                            key_sufijo=f"g{g['id']}_p{pago_g.get('id')}")
+                        except Exception as exc:
+                            st.warning(f"No se pudo cargar el historial de abonos. Verifica la migración SQL: {exc}")
                         x1, x2, x3 = st.columns(3)
                         x1.metric("Garantía recibida", f'Bs {float(g.get("monto_recibido") or 0):,.2f}')
                         x2.metric("Descuentos aprobados", f'Bs {total_danos:,.2f}')

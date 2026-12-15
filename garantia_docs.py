@@ -18,7 +18,7 @@ def _money(v):
 def construir_datos_recibo_garantia(garantia, apartamento):
     g=garantia or {}; a=apartamento or {}
     recibido=float(g.get("monto_recibido") or 0)
-    acordado=float(g.get("monto_alquiler_referencia") or recibido)
+    acordado=float(g.get("monto_acordado") or recibido)
     saldo=max(0.0,acordado-recibido)
     return {
       "numero_recibo":str(g.get("numero_recibo") or g.get("comprobante_recepcion") or f'REC-G-{int(g.get("id") or 0):06d}'),
@@ -30,7 +30,7 @@ def construir_datos_recibo_garantia(garantia, apartamento):
       "comprobante":g.get("comprobante_recepcion") or "—",
       "concepto":"Depósito de garantía de alquiler",
       "estado":g.get("estado") or "Vigente",
-      "monto":recibido,"monto_acordado":acordado,"saldo_pendiente":saldo,
+      "monto":recibido,"total_recibido":recibido,"monto_acordado":acordado,"saldo_pendiente":saldo,
       "estado_pago":"PAGO PARCIAL" if saldo>0.005 else "PAGADO COMPLETO",
       "recibido_por":g.get("registrado_por") or "Administración",
       "observacion":g.get("observacion") or ""
@@ -110,7 +110,7 @@ def _render(d):
     # Resumen financiero, incluyendo el saldo solicitado.
     p.rounded_rectangle((62,858,1039,1010),radius=18,fill=PALE)
     summary=[("Monto de garantía acordado:","monto_acordado"),
-             ("Monto recibido:","monto"),
+             ("Total recibido acumulado:","total_recibido"),
              ("Saldo pendiente de recibir:","saldo_pendiente")]
     y=878
     for i,(label,key) in enumerate(summary):
@@ -140,3 +140,30 @@ def generar_recibo_garantia_pdf(datos):
     out=io.BytesIO(); c=canvas.Canvas(out,pagesize=(page_w,page_h))
     c.drawImage(ImageReader(io.BytesIO(png)),0,0,width=page_w,height=page_h)
     c.save(); return out.getvalue()
+
+
+def construir_datos_recibo_pago_garantia(garantia, pago, apartamento, total_recibido):
+    """Prepara recibo individual de un abono, conservando el arte institucional."""
+    g = dict(garantia or {})
+    p = dict(pago or {})
+    acordado = float(g.get("monto_acordado") or 0)
+    total = float(total_recibido or 0)
+    monto = float(p.get("monto") or 0)
+    saldo = max(0.0, acordado - total)
+    datos = construir_datos_recibo_garantia({
+        **g,
+        "monto_recibido": monto,
+        "fecha_recepcion": p.get("fecha_pago"),
+        "medio_recepcion": p.get("medio"),
+        "comprobante_recepcion": p.get("comprobante"),
+        "registrado_por": p.get("registrado_por"),
+        "monto_acordado": acordado,
+        "observacion": p.get("observacion"),
+    }, apartamento)
+    datos["numero_recibo"] = str(p.get("comprobante") or f'REC-G-{int(g.get("id") or 0):06d}-P{int(p.get("id") or 0):04d}')
+    datos["monto"] = monto
+    datos["total_recibido"] = total
+    datos["saldo_pendiente"] = saldo
+    datos["estado_pago"] = "PAGO PARCIAL" if saldo > 0.005 else "PAGADO COMPLETO"
+    datos["concepto"] = "Abono a depósito de garantía de alquiler"
+    return datos
