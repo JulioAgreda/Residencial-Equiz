@@ -1,0 +1,19 @@
+RESIDENCIAL EQUISE — CONFIGURACIÓN SEGURA DE PAGOS PARCIALES
+
+Para habilitar el registro del monto acordado y los abonos parciales:
+
+1. En Streamlit Cloud, abre la aplicación y entra a Settings > Secrets.
+2. Conserva SUPABASE_URL y SUPABASE_KEY actuales.
+3. Añade SUPABASE_SERVICE_ROLE_KEY con la clave service_role del proyecto Supabase.
+4. Guarda los Secrets y reinicia/reinicia la aplicación.
+
+SEGURIDAD:
+- La clave service_role es privada y solo debe estar en los Secrets del servidor Streamlit.
+- No la coloques en app.py, db.py, archivos descargables, repositorios públicos ni en el navegador.
+- No reemplaces SUPABASE_KEY: se mantiene la clave pública para las operaciones ordinarias.
+- Las operaciones RPC de garantías usan exclusivamente el cliente privado de servidor.
+
+La migración SQL debe estar aplicada y debe conservar los GRANT EXECUTE a service_role
+para las funciones registrar_garantia_y_movimiento, registrar_pago_garantia_y_movimiento,
+actualizar_monto_acordado_garantia y listar_pagos_garantia. No concedas permisos de escritura
+a anon para estas funciones SECURITY DEFINER.

@@ -7,8 +7,26 @@ from supabase import create_client, Client
 
 @st.cache_resource
 def get_client() -> Client:
+    """Cliente público para operaciones ordinarias sujetas a las políticas existentes."""
     url = st.secrets["SUPABASE_URL"]
     key = st.secrets["SUPABASE_KEY"]
+    return create_client(url, key)
+
+
+@st.cache_resource
+def get_service_client() -> Client:
+    """Cliente de servidor para RPC financieras protegidas.
+
+    SUPABASE_SERVICE_ROLE_KEY debe configurarse únicamente en los Secrets del
+    servidor Streamlit. Nunca debe incluirse en código cliente ni compartirse.
+    """
+    url = st.secrets["SUPABASE_URL"]
+    key = st.secrets.get("SUPABASE_SERVICE_ROLE_KEY")
+    if not key:
+        raise RuntimeError(
+            "Falta configurar SUPABASE_SERVICE_ROLE_KEY en los Secrets de Streamlit. "
+            "Las operaciones de garantías requieren esta clave privada de servidor."
+        )
     return create_client(url, key)
 
 
@@ -1046,24 +1064,24 @@ def listar_garantias_alquiler(apartamento_id=None, estado=None):
 
 def crear_garantia_alquiler(payload: dict):
     """Registra garantía y entrada de tesorería en una sola transacción SQL."""
-    sb = get_client()
+    sb = get_service_client()
     return sb.rpc("registrar_garantia_y_movimiento", {"p_payload": payload}).execute()
 
 
 def registrar_pago_garantia(payload: dict):
     """Registra un abono parcial y su entrada de tesorería en una transacción."""
-    sb = get_client()
+    sb = get_service_client()
     return sb.rpc("registrar_pago_garantia_y_movimiento", {"p_payload": payload}).execute()
 
 
 def listar_pagos_garantia(garantia_id):
-    sb = get_client()
+    sb = get_service_client()
     res = sb.rpc("listar_pagos_garantia", {"p_garantia_id": garantia_id}).execute()
     return res.data or []
 
 
 def actualizar_monto_acordado_garantia(garantia_id, monto_acordado):
-    sb = get_client()
+    sb = get_service_client()
     return sb.rpc("actualizar_monto_acordado_garantia", {
         "p_garantia_id": garantia_id,
         "p_monto_acordado": float(monto_acordado),
