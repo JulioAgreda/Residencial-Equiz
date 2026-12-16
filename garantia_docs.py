@@ -89,15 +89,14 @@ def _render(d):
     # Separador y datos de recepción.
     p.line((62,453,1039,453),fill=LINE,width=2)
     details=[("FECHA DE PAGO","fecha_pago"),("MÉTODO DE PAGO","metodo_pago"),
-             ("COMPROBANTE","comprobante"),("RECIBIDO POR","recibido_por"),
-             ("ESTADO DE GARANTÍA","estado")]
+             ("RECIBIDO POR","recibido_por"),("ESTADO DE GARANTÍA","estado")]
     y=480
     for label,key in details:
       p.text((74,y),label,font=_font(20,True),fill=MUTED)
       value=str(d[key])
       p.text((502,y-2),value,font=_fit(p,value,27,520,17),fill=TEXT)
       y+=43
-    p.line((62,696,1039,696),fill=LINE,width=2)
+    p.line((62,653,1039,653),fill=LINE,width=2)
 
     # Monto principal en panel azul claro.
     p.rounded_rectangle((62,711,1039,843),radius=20,fill=PALE,outline=NAVY,width=2)

@@ -2824,7 +2824,6 @@ elif pagina == "🏠 Apartamentos":
                         fecha_g = st.date_input("Fecha de recepción", value=recibo.hoy_bolivia(), format="DD/MM/YYYY")
                     with g2:
                         medio_g = st.selectbox("Medio de recepción", ["Efectivo", "Transferencia bancaria", "QR", "Depósito", "Otro"])
-                        recibo_g = st.text_input("N.º de recibo o comprobante")
                     obs_g = st.text_area("Observaciones")
                     guardar_g = st.form_submit_button("Registrar garantía")
                     if guardar_g:
@@ -2842,7 +2841,6 @@ elif pagina == "🏠 Apartamentos":
                                     "moneda": "BOB",
                                     "monto_alquiler_referencia": round(monto_sugerido, 2),
                                     "medio_recepcion": medio_g,
-                                    "comprobante_recepcion": recibo_g.strip() or None,
                                     "observacion": obs_g.strip() or None,
                                     "estado": "Vigente",
                                     "registrado_por": usuario_actual.get("nombre") or usuario_actual.get("username"),
